@@ -7,11 +7,11 @@
 <meta name="claude:search" content="코트 뒤에서 보는 3D 배드민턴 게임 초안. 터치 조이스틱과 버튼이나 키보드로 선수를 움직여 클리어, 드롭, 스매시를 치고 컴퓨터와 15점 경기를 한다. 셔틀콕에는 공기저항이 적용된다.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{height:100%;overflow:hidden;background:#10202b;font-family:system-ui,sans-serif;color:#fff;touch-action:none}
+html,body{height:100%;overflow:hidden;background:#10202b;font-family:system-ui,sans-serif;color:#fff;touch-action:manipulation}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-.btn{position:fixed;border:2px solid #ffffff55;background:#ffffff1f;color:#fff;border-radius:50%;width:78px;height:78px;font-size:17px;font-weight:700;touch-action:none}
+.btn{position:fixed;border:2px solid #ffffff55;background:#ffffff1f;color:#fff;border-radius:50%;width:78px;height:78px;font-size:17px;font-weight:700;touch-action:manipulation}
 .btn.on{background:#ffffff66}
-#pad{position:fixed;left:22px;bottom:28px;width:150px;height:150px;border-radius:50%;background:#ffffff1a;border:2px solid #ffffff55;touch-action:none}
+#pad{position:fixed;left:22px;bottom:28px;width:150px;height:150px;border-radius:50%;background:#ffffff1a;border:2px solid #ffffff55;touch-action:manipulation}
 #knob{position:absolute;left:43px;top:43px;width:60px;height:60px;border-radius:50%;background:#ffffff88;pointer-events:none}
 #J{right:18px;bottom:112px}#C{right:110px;bottom:24px;background:#2f80edaa}
 #D{right:202px;bottom:24px;background:#27ae60aa}#SV{display:none;right:28px;bottom:36px;width:120px;height:120px;font-size:24px;background:#f2c94ccc;color:#10202b}#S{right:18px;bottom:24px;background:#eb5757cc}
@@ -19,6 +19,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #card{text-align:center;padding:20px;max-width:440px}
 #card h1{font-size:28px;margin-bottom:10px}#card{max-height:100%;overflow:auto;touch-action:pan-y}
 #card p{line-height:1.6;opacity:.85;margin-bottom:14px;font-size:15px}
+#card button,#code{touch-action:manipulation}
 #card button{font-size:17px;font-weight:700;padding:13px 22px;margin:4px;border:0;border-radius:12px;background:#f2c94c;color:#10202b}
 #code{width:110px;font-size:18px;padding:11px;border-radius:12px;border:0;text-align:center;-webkit-user-select:text;user-select:text}
 #st{font-weight:700;color:#f2c94c;margin:8px 0 0}
@@ -31,7 +32,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button class="btn" id="C">클리어</button><button class="btn" id="D">드롭</button>
 <button class="btn" id="SV">서브<br><small>길게</small></button>
 <div id="menu"><div id="card">
-<h1 id="title">🏸 3D 배드민턴</h1>
+<h1 id="title">🏸 3D 배드민턴 <small style="font-size:13px;opacity:.6">v4</small></h1>
 <p id="desc">15점 먼저, 14:14부터는 2점 차 (최대 21점)<br>점프 정점에서 정타로 치면 가장 센 스매시<br>네트 앞 낮은 공에 드롭 = 헤어핀<br>서브: 조이스틱 좌우로 방향, 서브 버튼을 길게 눌러 세기 조절 후 떼기<br>칠 때 조이스틱 좌우 = 방향, 끝에 걸쳐 빗맞으면 아웃될 수 있어요<br>키보드: 방향키 이동, 스페이스 점프, A 클리어, S 드롭, D 스매시, 엔터 서브</p>
 <button data-lv="0">쉬움</button><button data-lv="1">보통</button><button data-lv="2">어려움</button><br><button id="spd">속도: 실제</button>
 <div id="lobby"><p style="margin:12px 0 4px">친구랑 2인 (기기 2대)</p><button id="mkr">방 만들기</button><br><input id="code" inputmode="numeric" maxlength="4" placeholder="방 번호"><button id="jn">입장</button><p id="st"></p></div>
@@ -358,6 +359,20 @@ function keys(e,on){if(e.key.startsWith('Arrow')){arrows[e.key]=on;key.x=!!arrow
 addEventListener('keydown',e=>{keys(e,1);if(e.key===' ')act('jump');if(!e.repeat&&KD[e.key.toLowerCase()])act('press',KD[e.key.toLowerCase()])});
 addEventListener('keyup',e=>keys(e,0));
 document.addEventListener('contextmenu',e=>e.preventDefault());
+/* iOS Safari 확대 방지: 두 번 탭·두 손가락 확대 차단 (포인터 이벤트는 그대로 동작) */
+const inCard=e=>e.target.closest&&e.target.closest('#card');
+/* 이미 확대된 상태에서는 막지 않음: 두 손가락으로 오므려 되돌릴 수 있게 */
+const zoomed=()=>window.visualViewport&&visualViewport.scale>1.01;
+const block=e=>{if(!zoomed()&&e.cancelable)e.preventDefault()};
+let lastTap=0;
+document.addEventListener('touchstart',e=>{if(!inCard(e)||e.touches.length>1)block(e)},{passive:false});
+document.addEventListener('touchmove',e=>{if(!inCard(e)||e.touches.length>1)block(e)},{passive:false});
+document.addEventListener('touchend',e=>{const n=Date.now(),dbl=n-lastTap<350;lastTap=n;
+  if(!inCard(e)||(dbl&&!e.target.closest('button,input')))block(e)},{passive:false});
+for(const n of['gesturestart','gesturechange','dblclick'])document.addEventListener(n,block,{passive:false});
+/* 조이스틱·버튼은 요소에 직접 걸어서 항상 차단 (iPad에서 조이스틱 두 번 탭 확대) */
+for(const el of[document.getElementById('pad'),...document.querySelectorAll('.btn')])
+  for(const n of['touchstart','touchmove','touchend','dblclick'])el.addEventListener(n,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 document.getElementById('spd').onclick=e=>{slow=!slow;e.target.textContent=slow?'속도: 연습(70%)':'속도: 실제'};
 menu.querySelectorAll('button[data-lv]').forEach(b=>b.onclick=()=>{audio();lv=+b.dataset.lv;score=[0,0];server=0;menu.style.display='none';newServe()});
 addEventListener('pointerdown',audio,true);addEventListener('keydown',audio,true);
