@@ -32,7 +32,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button class="btn" id="C">클리어</button><button class="btn" id="D">드롭</button>
 <button class="btn" id="SV">서브<br><small>길게</small></button>
 <div id="menu"><div id="card">
-<h1 id="title">🏸 3D 배드민턴 <small style="font-size:13px;opacity:.6">v5</small></h1>
+<h1 id="title">🏸 3D 배드민턴 <small style="font-size:13px;opacity:.6">v7</small></h1>
 <p id="desc">15점 먼저, 14:14부터는 2점 차 (최대 21점)<br>점프 정점에서 정타로 치면 가장 센 스매시<br>네트 앞 낮은 공에 드롭 = 헤어핀<br>서브: 조이스틱 좌우로 방향, 서브 버튼을 길게 눌러 세기 조절 후 떼기<br>칠 때 조이스틱 좌우 = 방향, 끝에 걸쳐 빗맞으면 아웃될 수 있어요<br>키보드: 방향키 이동, 스페이스 점프, A 클리어, S 드롭, D 스매시, 엔터 서브</p>
 <button data-lv="0">쉬움</button><button data-lv="1">보통</button><button data-lv="2">어려움</button><br><button id="spd">속도: 실제</button>
 <div id="lobby"><p style="margin:12px 0 4px">친구랑 2인 (기기 2대)</p><button id="mkr">방 만들기</button><br><input id="code" inputmode="numeric" maxlength="4" placeholder="방 번호"><button id="jn">입장</button><p id="st"></p></div>
@@ -67,7 +67,9 @@ function quality(p){let q;
   if(isAI(p)){const r=Math.random();q=r<[.2,.45,.7][lv]?1:r>1-[.3,.15,.05][lv]?.25:.65}
   else{const g=gap(p);q=g<.5?1:g<.85?.65:.25}
   return tumble>0?q*.6:q}
-function shoot(p,type,serve){p.hitType=type;
+function shoot(p,type,serve){
+  if(type==='S'&&rally===1&&Math.abs(sh.x)<3.4)type='X'; /* 짧은 서브는 스매시 대신 드라이브 */
+  p.hitType=type;
   const d=p.i?-1:1,rnd=()=>Math.random()*2-1;
   const q=serve?1:quality(p),jf=jumpF(p),e=(isAI(p)?LV[lv].err*.6:.15)+(1-q)*(isAI(p)?.6:1);
   let depth,angs,speed=0,name;
@@ -75,7 +77,7 @@ function shoot(p,type,serve){p.hitType=type;
   else if(type==='D'){
     if(!serve&&sh.y<1.75&&Math.abs(sh.x)<2.6){depth=q<.5?1.5:.55;angs=[45,52,60,68,74];name='헤어핀'}
     else{depth=serve?2.6:q<.5?2.7:1.4;angs=serve?serveAngs(2.6):[-8,0,8,16,24,32,40,50,60];name='드롭'}}
-  else if(sh.y>2.1){depth=4.3;name=jf>.2?'점프 스매시':'스매시';
+  else if(sh.y>2.1&&type!=='X'){depth=4.3;name=jf>.2?'점프 스매시':'스매시';
     /* 실측 초속: 스매시 50~65, 점프 스매시 55~75 m/s */
     speed=jf>.2?55+8*jf+12*q:48+16*q;if(isAI(p))speed*=[.72,.86,1][lv]}
   else{depth=4.8;angs=[8,14,20,28,36,45];name='드라이브'}
@@ -86,6 +88,7 @@ function shoot(p,type,serve){p.hitType=type;
   const tx=d*Math.max(.4,depth+rnd()*e*(serve?.3:.8));tz=clamp(tz+rnd()*e*.7,-3.4,3.4);
   if(!isAI(p)&&!serve){msg='';pop={who:p.i,t:1.1,text:(q>=1?'PERFECT ':q>=.65?'GOOD ':'빗맞음 ')+name,col:q>=1?'#ffe066':q>=.65?'#fff':'#ff8a80'}}
   launch(p,tx,tz,angs,speed,q);
+  if(serve||name==='드롭'||name==='헤어핀')P[1-p.i].slow=.3;
   if(name==='헤어핀'&&q>=.65)tumble=.75;
   const kind=name.includes('스매시')?'smash':name==='헤어핀'?'net':name==='드라이브'?'drive':name==='언더클리어'?'lift':name==='클리어'?(serve?'lift':'clear'):serve?'net':'drop';
   startStroke(p,serve?'under':name.includes('스매시')||name==='클리어'?(local(p)[2]<-.25&&sh.y<2?'back':'over'):name==='드롭'?(sh.y>1.95?'drop':'under'):name==='헤어핀'?'net':name==='드라이브'?'drive':local(p)[2]<-.25?'back':'under',!serve);
@@ -113,10 +116,10 @@ function hold(){const p=P[server];sh.x=p.x+(p.i?-.5:.5);sh.y=1.1;sh.z=p.z+.3;sh.
 const serveAngs=d=>d<3.6?[10,13,16,19,22,25,28,32,36,42]:d<5.2?[24,28,32,36,40,45]:[48,55,62];
 function serveTarget(){const d=server?-1:1;return{x:d*(1+charge*6.5),z:-courtZ()*aimZ}}
 function doServe(i){if(!charging||server!==i)return;charging=false;if(state!=='serve')return;
-  const t=serveTarget();state='play';msg='';const pw=charge;const far=Math.abs(t.x);startStroke(P[i],'under',false);launch(P[i],t.x,t.z,serveAngs(far));hitSound(far>5?'lift':'net',pw,1)}
+  const t=serveTarget();state='play';msg='';const pw=charge;const far=Math.abs(t.x);startStroke(P[i],'under',false);launch(P[i],t.x,t.z,serveAngs(far));P[1-i].slow=.3;hitSound(far>5?'lift':'net',pw,1)}
 function newServe(){state='serve';rally=0;timer=1;sh.dead=false;land=null;mark=null;flip=9;tumble=0;pop=null;trail=[];for(const p of P){p.lag=0;p.jumped=-1;p.anim=0;p.pose=null;p.px=p.pz=undefined}aimZ=0;charge=0;charging=false;
   P[0].x=server?-3.5:-2.6;P[1].x=server?2.6:3.5;
-  for(const p of P){p.z=p.y=p.vy=p.swing=p.cool=0;p.split=p.lg=p.prep=0}
+  for(const p of P){p.z=p.y=p.vy=p.swing=p.cool=0;p.split=p.lg=p.prep=p.slow=0}
   P[server].z=courtZ();P[1-server].z=-courtZ();aimZ=1;
   msg='';hold()}
 function over(w){state='menu';showOver(w)}
@@ -158,7 +161,7 @@ function ai(p){
       p.gx=q.hit.x+.35+(Math.random()-.5)*c.err*.6;p.gz=q.hit.z+(Math.random()-.5)*c.err*.6}}
   }else{p.gx=3.2;p.gz=0}
   const dx=clamp(p.gx,.3,HALF)-p.x,dz=clamp(p.gz,-2.8,2.8)-p.z,m=Math.hypot(dx,dz);
-  if(m>0){const k=Math.min(m,c.spd*(p.lag>0?.4:1)*DT)/m;p.x+=dx*k;p.z+=dz*k}
+  if(m>0){const k=Math.min(m,c.spd*(p.lag>0||p.slow>0?.4:1)*DT)/m;p.x+=dx*k;p.z+=dz*k}
   if(sh.by===0&&!sh.dead&&!p.out&&p.think<=0&&p.y<=0&&sh.vy<0&&sh.y>2.6&&sh.y<3.6&&Math.hypot(sh.x-p.x,sh.z-p.z)<1.6&&p.jumped!==rally){
     p.jumped=rally;if(Math.random()<[0,.3,.6][lv])jump(p)}
   if(sh.by===0&&!sh.dead&&!p.out&&!p.skip&&p.think<=0&&p.cool<=0&&reach(p)&&(sh.vy<0||sh.y<2)){
@@ -167,9 +170,10 @@ function ai(p){
     shoot(p,smash?'S':near?(r<.8?'C':'D'):(r<.55?'D':'C'))}}
 function move(p){
   const k=keyOf(p.i),d=p.i?-1:1,m=Math.max(1,Math.hypot(k.x,k.z));
+  if(state==='serve'&&server!==p.i)return;
   if(state==='serve'&&server===p.i){aimZ=clamp(aimZ-courtZ()*d*k.z*2.6*DT,-.6,3.3);
     if(charging){timer+=DT;const u=(timer/1.3)%2;charge=u<1?u:2-u}}
-  else{const sp=p.lag>0?2:4.8;p.x=clamp(p.x+d*k.x/m*sp*DT,p.i?.3:-7.5,p.i?7.5:-.3);p.z=clamp(p.z+d*k.z/m*sp*DT,-3.5,3.5)}}
+  else{const sp=p.lag>0?2:p.slow>0?1.7:4.8;p.x=clamp(p.x+d*k.x/m*sp*DT,p.i?.3:-7.5,p.i?7.5:-.3);p.z=clamp(p.z+d*k.z/m*sp*DT,-3.5,3.5)}}
 /* 스윙 중에는 셔틀콕이 가장 가까워지는 순간에 맞음 */
 function swingStep(me){if(me.swing>0){me.swing-=DT;if(sh.by!==me.i&&!sh.dead&&reach(me)){const g=gap(me);
     if(g<.6||g>me.last||me.swing<=0||sh.y<.25){me.last=9;shoot(me,me.type)}else me.last=g}else me.last=9;if(me.swing<=0&&me.swing>-DT&&!(me.anim>0))startStroke(me,guess(me,me.type),false)}}
@@ -177,7 +181,7 @@ function tick(){
   if(state==='menu')return;
   move(P[0]);if(mode==='host')move(P[1]);
   flip+=DT;tumble-=DT;animate(P[0]);animate(P[1]);if(pop&&(pop.t-=DT)<=0)pop=null;
-  for(const p of P){p.cool-=DT;p.anim-=DT;p.lag-=DT;p.split-=DT;if(p.y>0||p.vy>0){p.vy-=G*DT;p.y=Math.max(0,p.y+p.vy*DT);if(!p.y){p.vy=0;p.lag=.22;thud(p.i?.5:1);squeak(p.i?.04:.09)}}}
+  for(const p of P){p.cool-=DT;p.slow-=DT;p.anim-=DT;p.lag-=DT;p.split-=DT;if(p.y>0||p.vy>0){p.vy-=G*DT;p.y=Math.max(0,p.y+p.vy*DT);if(!p.y){p.vy=0;p.lag=.22;thud(p.i?.5:1);squeak(p.i?.04:.09)}}}
   if(state==='point'){timer-=DT;if(sh.y>0){step(sh);sh.y=Math.max(0,sh.y)}if(timer<=0)newServe();return}
   if(state==='serve'){hold();if(server===1&&mode==='solo'){timer-=DT;if(timer<=0){state='play';msg='';shoot(P[1],Math.random()<.5?'D':'C',true)}}return}
   if(mode==='solo')ai(P[1]);else swingStep(P[1]);
@@ -375,7 +379,7 @@ function resize(){const r=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.widt
   F=Math.min((W*(W>H?.34:.47))/near.u,(H-150)/(top.v-bot.v));
   OY=H-40+bot.v*F-Math.max(0,(H-150-(top.v-bot.v)*F)/2)}
 addEventListener('resize',resize);resize();
-function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(mode==='guest'){acc=0;send({t:'k',x:key.x,z:key.z})}else{acc+=dt*(slow?.7:1);while(acc>=DT){tick();acc-=DT}if(mode==='host')snapshot()}if(state==='play'){trail.push([sh.x,sh.y,sh.z]);if(trail.length>12)trail.shift()}else trail=[];draw();requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(mode==='guest'){acc=0;sendKey(t);predictGuest(dt*(hostSlow?.7:1),dt)}else{acc+=dt*(slow?.7:1);while(acc>=DT){tick();acc-=DT}if(mode==='host')snapshot()}if(state==='play'){trail.push([sh.x,sh.y,sh.z]);if(trail.length>12)trail.shift()}else trail=[];draw();requestAnimationFrame(loop)}
 function btn(id,down){const b=document.getElementById(id);
   b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');down()});
   for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,()=>b.classList.remove('on'))}
@@ -438,26 +442,41 @@ function host(tries){if(!window.Peer)return $('st').textContent='연결 도구�
   me.on('open',()=>$('st').textContent='방 번호 '+code+' · 친구를 기다리는 중');
   me.on('error',e=>{if(peer!==me)return;if(e.type==='unavailable-id'&&tries<3)host(tries+1);else if(!conn)leave('연결 실패: '+e.type)});
   me.on('connection',c=>{if(peer!==me||conn){c.close();return}conn=c;
-    c.on('open',()=>{mode='host';lastGot=performance.now();startMatch()});
+    c.on('open',()=>{keyN=0;mode='host';lastGot=performance.now();startMatch()});
     c.on('data',m=>{if(conn!==c||!m)return;lastGot=performance.now();
-      if(m.t==='k')key2={x:clamp(+m.x||0,-1,1),z:clamp(+m.z||0,-1,1)};else doAct(m.t,m.v,1)});
+      if(m.t==='k'){if(m.n>keyN){keyN=m.n;key2={x:clamp(+m.x||0,-1,1),z:clamp(+m.z||0,-1,1)}}}else doAct(m.t,m.v,1)});
     c.on('close',()=>{if(conn===c)leave('친구 연결이 끊겼어')})})}
 function join(){if(!window.Peer)return $('st').textContent='연결 도구를 못 불러왔어. 인터넷 확인';
   const code=$('code').value.trim();if(!/^\d{4}$/.test(code))return $('st').textContent='방 번호 4자리를 입력해';
   $('code').blur();if(peer)peer.destroy();const me=peer=new Peer();$('st').textContent='접속 중…';
   me.on('error',e=>{if(peer===me)leave(e.type==='peer-unavailable'?'그 번호의 방이 없어':'연결 실패: '+e.type)});
-  me.on('open',()=>{const c=conn=me.connect(PRE+code,{reliable:true,serialization:'json'});
-    c.on('open',()=>{mode='guest';lastGot=performance.now();state='serve';server=1;menu.style.display='none'});
+  me.on('open',()=>{const c=conn=me.connect(PRE+code,{reliable:false,serialization:'json'});
+    c.on('open',()=>{seqIn=0;keyOut=0;keyLast='';mode='guest';lastGot=performance.now();state='serve';server=1;menu.style.display='none'});
     c.on('data',m=>{if(conn===c)apply(m)});
     c.on('close',()=>{if(conn===c)leave('방장 연결이 끊겼어')})});
   setTimeout(()=>{if(peer===me&&mode==='solo')leave('접속 시간 초과. 같은 와이파이인지 확인해')},12000)}
-function snapshot(){const now=performance.now();if(now-lastSent<30)return;lastSent=now;
-  send({state,score,server,msg,rally,land,mark,aimZ,charge,pop,flip,tumble,stats,sh,P,ev:events});events=[]}
+let keyN=0,keyOut=0,keyLast='',keyAt=0,seqOut=0,seqIn=0,hostSlow=false;
+function sendKey(t){const k=key.x.toFixed(2)+','+key.z.toFixed(2);if(t-keyAt<(k===keyLast?100:30))return;keyLast=k;keyAt=t;send({t:'k',x:+key.x.toFixed(2),z:+key.z.toFixed(2),n:++keyOut})}
+const slim=(k,v)=>k==='from'||k==='contact'?undefined:typeof v==='number'?Math.round(v*1000)/1000:v;
+function snapshot(){const now=performance.now();if(now-lastSent<33)return;
+  if(conn&&conn.dataChannel&&conn.dataChannel.bufferedAmount>6000)return;lastSent=now;
+  send(JSON.parse(JSON.stringify({n:++seqOut,slow,state,score,server,msg,rally,land,mark,aimZ,charge,pop,flip,tumble,stats,sh,P,ev:events},slim)));events=[]}
+let gacc=0;
+function predictGuest(sim,dt){
+  if(state==='play'&&performance.now()-lastGot<250){gacc+=sim;while(gacc>=DT){gacc-=DT;if(sh.y>0&&!sh.dead){step(sh);sh.y=Math.max(0,sh.y)}flip+=DT;tumble-=DT}
+    const q=P[1];q.x-=(q.vf||0)*sim;q.z-=(q.vr||0)*sim;
+    const me=P[0],k=key,m=Math.max(1,Math.hypot(k.x,k.z)),sp=me.lag>0?2:me.slow>0?1.7:4.8;
+    me.x=clamp(me.x+k.x/m*sp*sim,-7.5,-.3);me.z=clamp(me.z+k.z/m*sp*sim,-3.5,3.5)}
+  else gacc=0}
 const flipXZ=o=>o&&{...o,x:-o.x,z:-o.z};
 /* 손님 화면: 받은 상태를 180도 돌려서 내가 항상 가까운 쪽 */
-function apply(m){lastGot=performance.now();const was=state;
+function apply(m){lastGot=performance.now();
+  if(m.n<=seqIn){for(const e of m.ev)hitSound(...e);return}seqIn=m.n;hostSlow=m.slow;
+  const was=state,mine={x:P[0].x,z:P[0].z};
   P[0]={...flipXZ(m.P[1]),i:0};P[1]={...flipXZ(m.P[0]),i:1};
   Object.assign(sh,m.sh,{x:-m.sh.x,z:-m.sh.z,vx:-m.sh.vx,vz:-m.sh.vz,by:1-m.sh.by});
+  if(was==='play'&&m.state==='play'){const off=Math.hypot(P[0].x-mine.x,P[0].z-mine.z),k=Math.hypot(key.x,key.z)>.1?0:.25;
+    if(off<1.2){P[0].x=mine.x+(P[0].x-mine.x)*k;P[0].z=mine.z+(P[0].z-mine.z)*k}}
   state=m.state;score=[m.score[1],m.score[0]];server=1-m.server;rally=m.rally;land=flipXZ(m.land);mark=flipXZ(m.mark);
   msg=m.msg.replace(/(내|상대) 득점/,(_,a)=>(a==='내'?'상대':'내')+' 득점').replace('빗맞음!','');
   aimZ=m.aimZ;charge=m.charge;pop=m.pop&&{...m.pop,who:1-m.pop.who};flip=m.flip;tumble=m.tumble;
